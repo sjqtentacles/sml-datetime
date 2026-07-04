@@ -70,7 +70,9 @@ val NONE    = DateTime.parseISO "2023-02-29"   (* not a real date *)
 
 `dayOfWeek` returns `0 = Sunday .. 6 = Saturday`. Invalid dates raise
 `DateTime.Invalid` from `toEpochDay`/`daysInMonth` and yield `NONE`/`false`
-from `parseISO`/`isValid`.
+from `parseISO`/`isValid`. `parseISO` bounds the year to the signed 32-bit
+range, so an oversized year (e.g. `"999999999999-01-01"`) yields `NONE`
+identically on MLton and Poly/ML rather than overflowing the default `int`.
 
 ### Times, datetimes, and durations
 

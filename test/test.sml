@@ -111,6 +111,18 @@ struct
     val () = check "parseISO rejects garbage" (D.parseISO "hello" = NONE)
     val () = check "parseISO rejects extra field" (D.parseISO "2023-01-01-01" = NONE)
 
+    (* Oversized year must not raise Overflow on a fixed-width `int` (32-bit on
+       MLton): the parser is bounded and returns NONE, byte-identically across
+       compilers, instead of crashing. *)
+    val () = check "parseISO rejects oversized year (12 digits)"
+                   (D.parseISO "999999999999-01-01" = NONE)
+    val () = check "parseISO rejects year at 2^31"
+                   (D.parseISO "2147483648-01-01" = NONE)
+    val () = check "parseISO oversized year does not raise"
+                   ((D.parseISO "999999999999-01-01"; true) handle _ => false)
+    val () = check "parseISO accepts 4-digit year still works"
+                   (D.parseISO "2024-02-29" = SOME (d (2024, 2, 29)))
+
     (* format/parse round-trip across many dates *)
     val fmtRoundtripOk =
         let
