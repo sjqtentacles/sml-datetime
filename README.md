@@ -148,6 +148,33 @@ part only when `nano <> 0` (trailing zeros trimmed). Both `toEpochSecond` and
 | `parseDateTimeISO : string -> datetime option` | `YYYY-MM-DDThh:mm:ss[.fff][Z\|±hh:mm]`, normalized to UTC. |
 | `formatDateTimeISO : datetime -> string` | UTC `YYYY-MM-DDThh:mm:ss[.fff]Z`. |
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+exercises leap-year/epoch-day arithmetic, `addDays`/`diffDays`/`dayOfWeek`,
+ISO-8601 date round trips, and datetime/duration arithmetic including an
+ISO-8601 parse with a fractional second and a UTC offset (output is
+byte-identical under MLton and Poly/ML):
+
+```
+Date arithmetic:
+  isLeapYear 2024       = true
+  daysInMonth(2024,2)   = 29
+  toEpochDay 2024-02-29  = 19782
+  fromEpochDay roundtrip  = 2024-02-29
+  addDays 366           = 2025-03-01
+  diffDays              = 366
+  dayOfWeek             = 4
+  parseISO/formatISO    = 2024-02-29
+
+Datetimes, epoch seconds, and durations:
+  toEpochSecond         = 1709202600
+  fromEpochSecond       = 2024-02-29T10:30:00Z
+  addDuration +90min    = 2024-02-29T12:00:00Z
+  diff seconds          = 5400
+  parseDateTimeISO frac+offset -> UTC: 2024-03-15T08:30:00.5Z
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
