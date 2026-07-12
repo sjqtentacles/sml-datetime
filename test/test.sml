@@ -361,6 +361,51 @@ struct
           fun ok x = D.parseDateTimeISO (D.formatDateTimeISO x) = SOME x
         in List.all ok samples end
     val () = check "datetime ISO round-trip with fractions" dtFracRoundtripOk
+
+    val () = section "DateTime: properties (sml-check, seed 0wx1)"
+    val seed : Check.seed = 0wx1
+
+    (* Generator: epoch days across roughly year 100 BCE .. 3900 CE, safely
+       inside the portable 32-bit int range on both MLton and Poly/ML. *)
+    val epochDayGen = Check.choose (~700000, 700000)
+
+    (* fromEpochDay then toEpochDay reproduces the original epoch day. *)
+    val () =
+      Harness.check "prop: epoch day round-trips through fromEpochDay/toEpochDay"
+        (case Check.quickCheck
+                (Check.forAll epochDayGen Int.toString
+                   (fn n => D.toEpochDay (D.fromEpochDay n) = n)) of
+             Check.Passed _ => true
+           | Check.Failed _ => false)
+
+    (* formatISO then parseISO reproduces the original date. *)
+    val () =
+      Harness.check "prop: ISO date string round-trips through formatISO/parseISO"
+        (case Check.quickCheck
+                (Check.forAll epochDayGen
+                   (fn n => D.formatISO (D.fromEpochDay n))
+                   (fn n =>
+                      D.parseISO (D.formatISO (D.fromEpochDay n))
+                      = SOME (D.fromEpochDay n))) of
+             Check.Passed _ => true
+           | Check.Failed _ => false)
+
+    (* Generator: epoch seconds within a safe LargeInt range. Note: the range
+       is kept to +-1e9 (not +-2e9) because sml-prng's intRange computes
+       `hi - lo` in the platform default int before widening to Word64; a
+       +-2e9 span makes that subtraction (4e9) overflow MLton's 32-bit
+       default int. +-1e9 (span 2e9) stays under the 32-bit max
+       (2147483647) and still exercises ~1938..2001. *)
+    val epochSecondGen = Check.map Int.toLarge (Check.choose (~1000000000, 1000000000))
+
+    (* fromEpochSecond then toEpochSecond reproduces the original epoch second. *)
+    val () =
+      Harness.check "prop: epoch second round-trips through fromEpochSecond/toEpochSecond"
+        (case Check.quickCheck
+                (Check.forAll epochSecondGen LargeInt.toString
+                   (fn s => D.toEpochSecond (D.fromEpochSecond s) = s)) of
+             Check.Passed _ => true
+           | Check.Failed _ => false)
   in
     Harness.run ()
   end
