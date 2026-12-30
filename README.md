@@ -12,8 +12,10 @@ the wall clock. A `date` is a plain `{ year, month, day }` record, a `time` is
 `{ hour, minute, second, nano }`, and a `datetime` pairs the two as an instant
 in UTC. Conversions use Howard Hinnant's branch-free days-from-civil algorithm,
 so there is no runtime dependency on the host's `Date`/`Time` structures, and
-the arithmetic is exact for any year (including pre-1970 instants, which have
-negative epoch days/seconds).
+the arithmetic is exact for every year from -999999 to 999999 (`minYear` and
+`maxYear`), including pre-1970 instants, which have negative epoch days/seconds.
+Dates outside that range are invalid, and an operation whose result would fall
+outside it raises `DateTime.Invalid`.
 
 Sub-day totals (`nanoOfDay`), epoch seconds, and durations use `LargeInt.int`
 so they stay exact even where the default `int` is 32-bit (e.g. MLton); the
@@ -70,8 +72,8 @@ val NONE    = DateTime.parseISO "2023-02-29"   (* not a real date *)
 
 `dayOfWeek` returns `0 = Sunday .. 6 = Saturday`. Invalid dates raise
 `DateTime.Invalid` from `toEpochDay`/`daysInMonth` and yield `NONE`/`false`
-from `parseISO`/`isValid`. `parseISO` bounds the year to the signed 32-bit
-range, so an oversized year (e.g. `"999999999999-01-01"`) yields `NONE`
+from `parseISO`/`isValid`. `parseISO` bounds the year to `minYear..maxYear`,
+so an oversized year (e.g. `"999999999999-01-01"`) yields `NONE`
 identically on MLton and Poly/ML rather than overflowing the default `int`.
 
 ### Times, datetimes, and durations
@@ -114,6 +116,7 @@ part only when `nano <> 0` (trailing zeros trimmed). Both `toEpochSecond` and
 
 | Function | Description |
 | --- | --- |
+| `minYear, maxYear : int` | Supported years, -999999 and 999999. |
 | `isLeapYear : int -> bool` | Gregorian leap-year test. |
 | `daysInMonth : int * int -> int` | Days in `(year, month)`. |
 | `isValid : date -> bool` | Whether a date is well-formed. |

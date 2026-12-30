@@ -52,6 +52,55 @@ struct
     val () = check "toEpochDay invalid raises"
                    (raisesInvalid (fn () => D.toEpochDay (d (2023, 2, 29))))
 
+    (* ---- years at and before 0 (proleptic; year 0 is a leap year) ---- *)
+    val () = check "epoch day 0000-03-01 = ~719468" (D.toEpochDay (d (0, 3, 1)) = ~719468)
+    val () = check "epoch day 0000-02-29 = ~719469" (D.toEpochDay (d (0, 2, 29)) = ~719469)
+    val () = check "epoch day 0000-01-01 = ~719528" (D.toEpochDay (d (0, 1, 1)) = ~719528)
+    val () = check "epoch day -0001-02-28 = ~719835" (D.toEpochDay (d (~1, 2, 28)) = ~719835)
+    val () = check "epoch day -4713-11-24 = ~2440588 (Julian day 0)"
+                   (D.toEpochDay (d (~4713, 11, 24)) = ~2440588)
+    val () = check "fromEpochDay ~2440588" (D.fromEpochDay ~2440588 = d (~4713, 11, 24))
+    val () = check "fromEpochDay ~719835" (D.fromEpochDay ~719835 = d (~1, 2, 28))
+    val () = check "addDays zero in year 0" (D.addDays (d (0, 1, 1)) 0 = d (0, 1, 1))
+    (* absolute check: step back one calendar day at a time from the epoch *)
+    val walkOk =
+        let
+          fun prev {year, month, day} =
+              if day > 1 then d (year, month, day - 1)
+              else if month > 1 then d (year, month - 1, D.daysInMonth (year, month - 1))
+              else d (year - 1, 12, 31)
+          fun loop (date : D.date, e) =
+              if #year date < ~900 then true
+              else D.toEpochDay date = e andalso D.fromEpochDay e = date
+                   andalso loop (prev date, e - 1)
+        in loop (d (1970, 1, 1), 0) end
+    val () = check "day-by-day walk from 1970 back to -0900" walkOk
+
+    (* ---- supported year range ---- *)
+    val () = check "minYear/maxYear" (D.minYear = ~999999 andalso D.maxYear = 999999)
+    val () = check "isValid at the bounds"
+                   (D.isValid (d (D.maxYear, 12, 31)) andalso D.isValid (d (D.minYear, 1, 1)))
+    val () = check "isValid past the bounds"
+                   (not (D.isValid (d (D.maxYear + 1, 1, 1)))
+                    andalso not (D.isValid (d (D.minYear - 1, 12, 31))))
+    val lastDay = D.toEpochDay (d (D.maxYear, 12, 31))
+    val firstDay = D.toEpochDay (d (D.minYear, 1, 1))
+    val () = check "fromEpochDay at the bounds"
+                   (D.fromEpochDay lastDay = d (999999, 12, 31)
+                    andalso D.fromEpochDay firstDay = d (~999999, 1, 1))
+    val () = check "fromEpochDay past maxYear raises"
+                   (raisesInvalid (fn () => D.fromEpochDay (lastDay + 1)))
+    val () = check "fromEpochDay before minYear raises"
+                   (raisesInvalid (fn () => D.fromEpochDay (firstDay - 1)))
+    val () = check "fromEpochDay 2^31-1 raises"
+                   (raisesInvalid (fn () => D.fromEpochDay 2147483647))
+    val () = check "toEpochDay year 5879611 raises"
+                   (raisesInvalid (fn () => D.toEpochDay (d (5879611, 1, 1))))
+    val () = check "addDays 2^31-1 raises"
+                   (raisesInvalid (fn () => D.addDays (d (2024, 1, 1)) 2147483647))
+    val () = check "diffDays across the whole range"
+                   (D.diffDays (d (999999, 12, 31), d (~999999, 1, 1)) = 730484633)
+
     (* ---- fromEpochDay round-trip over a wide range ---- *)
     val () = check "fromEpochDay 0" (D.fromEpochDay 0 = d (1970, 1, 1))
     val () = check "fromEpochDay ~1" (D.fromEpochDay ~1 = d (1969, 12, 31))
@@ -110,6 +159,20 @@ struct
     val () = check "parseISO rejects empty" (D.parseISO "" = NONE)
     val () = check "parseISO rejects garbage" (D.parseISO "hello" = NONE)
     val () = check "parseISO rejects extra field" (D.parseISO "2023-01-01-01" = NONE)
+
+    (* the hyphens are positional: none may be doubled, leading or trailing *)
+    val () = check "parseISO rejects doubled hyphen" (D.parseISO "2024--01-02" = NONE)
+    val () = check "parseISO rejects trailing hyphen" (D.parseISO "2024-01-02-" = NONE)
+    val () = check "parseISO rejects two leading hyphens" (D.parseISO "--2024-01-02" = NONE)
+    val () = check "parseISO rejects missing day" (D.parseISO "2024-01-" = NONE)
+    val () = check "parseISO rejects lone hyphen" (D.parseISO "-" = NONE)
+    val () = check "parseISO accepts one leading minus"
+                   (D.parseISO "-0044-03-15" = SOME (d (~44, 3, 15)))
+    val () = check "parseISO year 0000" (D.parseISO "0000-02-29" = SOME (d (0, 2, 29)))
+    val () = check "parseISO zero-padded long year"
+                   (D.parseISO "00000002024-01-02" = SOME (d (2024, 1, 2)))
+    val () = check "parseISO accepts maxYear" (D.parseISO "999999-12-31" = SOME (d (999999, 12, 31)))
+    val () = check "parseISO rejects maxYear + 1" (D.parseISO "1000000-01-01" = NONE)
 
     (* Oversized year must not raise Overflow on a fixed-width `int` (32-bit on
        MLton): the parser is bounded and returns NONE, byte-identically across
@@ -199,6 +262,8 @@ struct
     val () = check "epoch-second round-trip leap day"
                    (D.fromEpochSecond (D.toEpochSecond (dt (2020, 2, 29, 12, 34, 56, 0)))
                       = dt (2020, 2, 29, 12, 34, 56, 0))
+    val () = check "fromEpochSecond on microseconds raises"
+                   (raisesInvalid (fn () => D.fromEpochSecond 1700000000000000))
     val () = check "toEpochSecond raises on invalid"
                    (raisesInvalid (fn () => D.toEpochSecond (dt (2023, 2, 29, 0, 0, 0, 0))))
 
@@ -263,6 +328,10 @@ struct
                    (D.addDuration (dt (2020, 1, 1, 0, 0, 0, 700000000),
                                    {seconds = 0, nanos = 500000000})
                       = dt (2020, 1, 1, 0, 0, 1, 200000000))
+    val () = check "addDuration out of range raises"
+                   (raisesInvalid (fn () =>
+                      D.addDuration (dt (1970, 1, 1, 0, 0, 0, 0),
+                                     D.durationFromSeconds 1700000000000000)))
     val () = check "addDuration across leap day"
                    (D.addDuration (dt (2020, 2, 28, 12, 0, 0, 0), D.durationFromSeconds 86400)
                       = dt (2020, 2, 29, 12, 0, 0, 0))
@@ -328,6 +397,15 @@ struct
 
     val () = check "parseDateTimeISO rejects bad date"
                    (D.parseDateTimeISO "2023-02-29T00:00:00Z" = NONE)
+    val () = check "parseDateTimeISO rejects doubled hyphen"
+                   (D.parseDateTimeISO "2024--01-02T00:00:00Z" = NONE)
+    val () = check "parseDateTimeISO rejects year 9999999"
+                   (D.parseDateTimeISO "9999999-01-01T00:00:00Z" = NONE)
+    val () = check "parseDateTimeISO last second"
+                   (D.parseDateTimeISO "999999-12-31T23:59:59Z"
+                      = SOME (dt (999999, 12, 31, 23, 59, 59, 0)))
+    val () = check "parseDateTimeISO offset past maxYear"
+                   (D.parseDateTimeISO "999999-12-31T23:59:59-00:01" = NONE)
     val () = check "parseDateTimeISO rejects bad time"
                    (D.parseDateTimeISO "2020-01-01T24:00:00Z" = NONE)
     val () = check "parseDateTimeISO rejects missing T"
