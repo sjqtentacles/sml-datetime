@@ -484,6 +484,8 @@ struct
                    (fn s => D.toEpochSecond (D.fromEpochSecond s) = s)) of
              Check.Passed _ => true
            | Check.Failed _ => false)
+    (* the additive API and the known-answer tables live in features.sml *)
+    val () = FeatureTests.run ()
   in
     Harness.run ()
   end
